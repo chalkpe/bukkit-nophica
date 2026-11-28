@@ -15,6 +15,9 @@ import org.bukkit.event.player.PlayerInteractEvent
 import org.bukkit.inventory.ItemStack
 import org.bukkit.inventory.meta.Damageable
 import org.bukkit.plugin.java.JavaPlugin
+import kotlin.random.Random
+
+private const val STONE_HOE_AVERAGE_HARVESTS = 480.0
 
 class Nophica : JavaPlugin(), Listener {
     override fun onEnable() {
@@ -66,25 +69,21 @@ class Nophica : JavaPlugin(), Listener {
         val itemMeta = item.itemMeta ?: return
         val fortuneLevel = itemMeta.getEnchantLevel(Enchantment.FORTUNE)
 
-        if (output != null) {
-            val fortuneChance = (1..100).random() <= (fortuneLevel * 25)
-            val fortuneTarget = arrayOf("output", "seeds").random()
-
-            val outputAmount = if (fortuneChance && fortuneTarget == "output") {
-                2
-            } else {
-                1
-            }
+        val seedsAmount = if (output != null) {
+            val fortuneBonus = Random.nextInt(100) < fortuneLevel * 25
+            val bonusOutput = Random.nextBoolean()
+            val outputAmount = if (fortuneBonus && bonusOutput) 2 else 1
             block.world.dropItemNaturally(block.location, ItemStack(output, outputAmount))
 
-            val seedsAmount = if (fortuneChance && fortuneTarget == "seeds") {
-                (1..2).random()
+            if (seeds == Material.WHEAT_SEEDS) {
+                if (fortuneBonus && !bonusOutput) (1..2).random() else 0
             } else {
-                0
+                rollSeeds(fortuneLevel)
             }
-            block.world.dropItemNaturally(block.location, ItemStack(seeds, seedsAmount))
         } else {
-            val seedsAmount = (1..(3 + fortuneLevel)).count { (1..100).random() <= 57 }
+            rollSeeds(3 + fortuneLevel)
+        }
+        if (seedsAmount > 0) {
             block.world.dropItemNaturally(block.location, ItemStack(seeds, seedsAmount))
         }
 
@@ -93,13 +92,21 @@ class Nophica : JavaPlugin(), Listener {
         }
     }
 
+    private fun rollSeeds(attempts: Int): Int = (1..attempts).count { Random.nextInt(100) < 57 }
+
     private fun useItemInHand(player: Player) {
         val item = player.inventory.itemInMainHand
         val itemMeta = item.itemMeta ?: return
         val unbreakingLevel = itemMeta.getEnchantLevel(Enchantment.UNBREAKING)
 
         if (itemMeta.isUnbreakable || itemMeta !is Damageable) return
-        if ((1..100).random() >= (100 / (unbreakingLevel + 1))) return
+        val baseDamageChance = if (item.type == Material.STONE_HOE) {
+            item.type.maxDurability / STONE_HOE_AVERAGE_HARVESTS
+        } else {
+            1.0
+        }
+        val damageChance = baseDamageChance / (1.0 + unbreakingLevel)
+        if (Random.nextDouble() >= damageChance) return
 
         itemMeta.damage += 1
         item.itemMeta = itemMeta
