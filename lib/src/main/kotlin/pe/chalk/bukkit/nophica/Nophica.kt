@@ -69,20 +69,16 @@ class Nophica : JavaPlugin(), Listener {
         val itemMeta = item.itemMeta ?: return
         val fortuneLevel = itemMeta.getEnchantLevel(Enchantment.FORTUNE)
 
-        val seedsAmount = if (output != null) {
+        if (output != null) {
             val fortuneBonus = Random.nextInt(100) < fortuneLevel * 25
             val bonusOutput = Random.nextBoolean()
             val outputAmount = if (fortuneBonus && bonusOutput) 2 else 1
             block.world.dropItemNaturally(block.location, ItemStack(output, outputAmount))
-
-            if (seeds == Material.WHEAT_SEEDS) {
-                if (fortuneBonus && !bonusOutput) (1..2).random() else 0
-            } else {
-                rollSeeds(fortuneLevel)
-            }
-        } else {
-            rollSeeds(3 + fortuneLevel)
         }
+
+        // Match the vanilla 26.3 yield after one planting item is used to replant.
+        val bonusSeeds = (1..(3 + fortuneLevel)).count { Random.nextFloat() < 0.5714286f }
+        val seedsAmount = if (output == null) 1 + bonusSeeds else bonusSeeds
         if (seedsAmount > 0) {
             block.world.dropItemNaturally(block.location, ItemStack(seeds, seedsAmount))
         }
@@ -91,8 +87,6 @@ class Nophica : JavaPlugin(), Listener {
             useItemInHand(player)
         }
     }
-
-    private fun rollSeeds(attempts: Int): Int = (1..attempts).count { Random.nextInt(100) < 57 }
 
     private fun useItemInHand(player: Player) {
         val item = player.inventory.itemInMainHand
